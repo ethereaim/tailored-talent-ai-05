@@ -5,6 +5,7 @@ import { toast } from "sonner";
 import { extractJob, tailorCv } from "@/lib/cv.functions";
 import { emptyJob, cvLanguageOptions, type CvLanguage, type JobData, type TailorResult, type TailoredCv } from "@/lib/cv-types";
 import { downloadCvPdf } from "@/lib/cv-pdf";
+import { downloadCvDocx } from "@/lib/cv-docx";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -398,15 +399,24 @@ function GeneratePage() {
                 )}
               </CardContent>
             </Card>
-            <Button className="w-full shadow-glow" onClick={() => {
-                try {
-                  downloadCvPdf(cv);
-                } catch (e) {
-                  toast.error(e instanceof Error ? e.message : "Gagal mengunduh");
-                }
-              }}>
-              Unduh PDF ATS
-            </Button>
+            <div className="grid grid-cols-2 gap-2">
+              <Button className="shadow-glow" onClick={() => {
+                  try {
+                    downloadCvPdf(cv);
+                  } catch (e) {
+                    toast.error(e instanceof Error ? e.message : "Gagal mengunduh");
+                  }
+                }}>
+                Unduh PDF
+              </Button>
+              <Button variant="outline" onClick={() => {
+                  downloadCvDocx(cv).catch((e) =>
+                    toast.error(e instanceof Error ? e.message : "Gagal mengunduh"),
+                  );
+                }}>
+                Unduh Word
+              </Button>
+            </div>
             <Button variant="ghost" className="w-full" onClick={() => setStep("input")}>
               Buat untuk loker lain
             </Button>
