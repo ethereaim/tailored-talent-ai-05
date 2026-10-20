@@ -8,7 +8,7 @@ const LINE = 13;
 
 const ARABIC = /[\u0600-\u06FF]/;
 
-const LABELS = {
+export const LABELS = {
   id: {
     summary: "Ringkasan Profesional",
     work: "Pengalaman Kerja",
@@ -120,7 +120,7 @@ export function needsUnicodePrint(cv: TailoredCv) {
   return false;
 }
 
-function detectLanguage(cv: TailoredCv): CvLanguage {
+export function detectLanguage(cv: TailoredCv): CvLanguage {
   const text = JSON.stringify(cv);
   return cv.language ?? (ARABIC.test(text) ? "ar" : /[\u0400-\u04FF]/.test(text) ? "ru" : "id");
 }
