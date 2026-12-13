@@ -1,5 +1,6 @@
 import { createFileRoute, useNavigate, Link } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
+import { AlertCircle, ArrowLeft, Loader2, MailCheck } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { lovable } from "@/integrations/lovable/index";
@@ -12,16 +13,22 @@ import { useSession } from "@/hooks/use-session";
 export const Route = createFileRoute("/auth")({
   head: () => ({
     meta: [
-      { title: "Masuk | Tailor CV AI" },
-      { name: "description", content: "Masuk atau daftar untuk menyimpan brankas data karier dan membuat CV ATS." },
-      { property: "og:title", content: "Masuk | Tailor CV AI" },
-      { property: "og:description", content: "Masuk untuk membuat CV yang disesuaikan dengan lowongan." },
+      { title: "Masuk | TailorCV" },
+      {
+        name: "description",
+        content: "Masuk atau buat akun untuk menyimpan brankas data karier dan menyusun CV ATS.",
+      },
+      { property: "og:title", content: "Masuk | TailorCV" },
+      { property: "og:description", content: "Masuk untuk menyusun CV sesuai lowongan kerja." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },
     ],
   }),
   component: AuthPage,
 });
+
+const BORDER_CONTRAST = "border-[oklch(0.52_0.021_265)]";
+const FIELD_CONTRAST = `${BORDER_CONTRAST} bg-background/40 min-h-11 sm:min-h-10 focus-visible:ring-2 focus-visible:ring-ring`;
 
 function friendlyError(message: string): string {
   const m = message.toLowerCase();
@@ -35,8 +42,7 @@ function friendlyError(message: string): string {
     return "Email belum dikonfirmasi. Cek kotak masuk Anda dan klik tautan konfirmasi.";
   if (m.includes("rate limit") || m.includes("too many"))
     return "Terlalu banyak percobaan. Coba lagi beberapa menit lagi.";
-  if (m.includes("password should be at least"))
-    return "Kata sandi minimal 8 karakter.";
+  if (m.includes("password should be at least")) return "Kata sandi minimal 8 karakter.";
   return message;
 }
 
@@ -156,42 +162,86 @@ function AuthPage() {
     }
   };
 
-
   return (
-    <main className="surface-grid flex min-h-screen items-center justify-center px-4 py-16">
+    <main className="surface-grid flex min-h-screen items-center justify-center px-4 py-12 sm:py-16">
       <div className="w-full max-w-md">
-        <Link to="/" className="mb-6 block text-center text-sm text-muted-foreground hover:text-foreground">
-          ← Kembali ke beranda
+        <Link
+          to="/"
+          className="mb-4 inline-flex min-h-11 items-center gap-1.5 rounded-md px-2 text-sm text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:mb-6 sm:min-h-9"
+        >
+          <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+          Kembali ke beranda
         </Link>
-        <Card className="shadow-panel">
-          <CardHeader>
+        <Card className={`${BORDER_CONTRAST} shadow-panel`}>
+          <CardHeader className="p-5 pb-3 sm:p-6 sm:pb-4">
             <CardTitle className="text-2xl">{mode === "login" ? "Masuk" : "Buat akun"}</CardTitle>
             <CardDescription>
-              Simpan riwayat karier sekali, hasilkan CV terpersonalisasi berkali-kali.
+              {mode === "login"
+                ? "Masuk untuk membuka brankas data karier dan menyusun CV sesuai lowongan."
+                : "Buat akun untuk menyimpan riwayat karier Anda dan menyusun CV ATS."}
             </CardDescription>
           </CardHeader>
-          <CardContent className="space-y-4">
+          <CardContent className="space-y-4 p-5 pt-2 sm:p-6 sm:pt-0">
             {error && (
-              <div className="rounded-md border border-destructive/40 bg-destructive/10 px-3 py-2 text-sm text-destructive">
-                {error}
+              <div
+                role="alert"
+                aria-live="assertive"
+                className="flex items-start gap-2.5 rounded-md border border-[oklch(0.63_0.20_25)] bg-[oklch(0.26_0.06_25)] px-3.5 py-2.5 text-sm text-[oklch(0.92_0.04_25)]"
+              >
+                <AlertCircle
+                  className="mt-0.5 h-4 w-4 shrink-0 text-[oklch(0.84_0.11_25)]"
+                  aria-hidden="true"
+                />
+                <p className="min-w-0 break-words">{error}</p>
               </div>
             )}
             {checkEmail && (
-              <div className="rounded-md border border-border bg-muted/40 px-3 py-2 text-sm text-muted-foreground">
-                Kami sudah mengirim tautan konfirmasi ke {email}. Buka email itu untuk mengaktifkan akun.
+              <div
+                role="status"
+                aria-live="polite"
+                className={`flex items-start gap-2.5 rounded-md border bg-background/60 px-3.5 py-2.5 text-sm text-foreground ${BORDER_CONTRAST}`}
+              >
+                <MailCheck className="mt-0.5 h-4 w-4 shrink-0 text-primary" aria-hidden="true" />
+                <p className="min-w-0 break-words">
+                  Tautan konfirmasi sudah dikirim ke {email}. Buka email tersebut untuk mengaktifkan
+                  akun.
+                </p>
               </div>
             )}
-            <Button variant="secondary" className="w-full" onClick={google} type="button" disabled={busy}>
-              {busy ? "Menghubungkan…" : "Lanjut dengan Google"}
+            <Button
+              variant="secondary"
+              className={`min-h-11 w-full border sm:min-h-10 ${BORDER_CONTRAST}`}
+              onClick={google}
+              type="button"
+              disabled={busy}
+              aria-busy={busy}
+            >
+              {busy ? (
+                <>
+                  <Loader2 className="motion-safe:animate-spin" aria-hidden="true" />
+                  Menghubungkan…
+                </>
+              ) : (
+                "Lanjut dengan Google"
+              )}
             </Button>
             <div className="flex items-center gap-3 text-xs text-muted-foreground">
-              <span className="h-px flex-1 bg-border" /> atau <span className="h-px flex-1 bg-border" />
+              <span className="h-px flex-1 bg-[oklch(0.45_0.021_265)]" /> atau{" "}
+              <span className="h-px flex-1 bg-[oklch(0.45_0.021_265)]" />
             </div>
             <form onSubmit={submit} className="space-y-4">
               {mode === "signup" && (
                 <div className="space-y-2">
                   <Label htmlFor="name">Nama lengkap</Label>
-                  <Input id="name" value={name} onChange={(e) => setName(e.target.value)} required />
+                  <Input
+                    id="name"
+                    autoComplete="name"
+                    disabled={busy}
+                    className={FIELD_CONTRAST}
+                    value={name}
+                    onChange={(e) => setName(e.target.value)}
+                    required
+                  />
                 </div>
               )}
               <div className="space-y-2">
@@ -199,6 +249,9 @@ function AuthPage() {
                 <Input
                   id="email"
                   type="email"
+                  autoComplete="email"
+                  disabled={busy}
+                  className={FIELD_CONTRAST}
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   required
@@ -209,33 +262,45 @@ function AuthPage() {
                 <Input
                   id="password"
                   type="password"
+                  autoComplete={mode === "login" ? "current-password" : "new-password"}
+                  disabled={busy}
+                  className={FIELD_CONTRAST}
                   value={password}
-                  minLength={6}
+                  minLength={mode === "signup" ? 8 : undefined}
                   onChange={(e) => setPassword(e.target.value)}
                   required
                 />
               </div>
-              <Button type="submit" className="w-full" disabled={busy}>
+              <Button
+                type="submit"
+                className="min-h-11 w-full shadow-glow sm:min-h-10"
+                disabled={busy}
+                aria-busy={busy}
+              >
+                {busy && <Loader2 className="motion-safe:animate-spin" aria-hidden="true" />}
                 {busy ? "Memproses…" : mode === "login" ? "Masuk" : "Daftar"}
               </Button>
             </form>
-            {mode === "login" && (
+            <div className="space-y-1 pt-1">
+              {mode === "login" && (
+                <button
+                  type="button"
+                  className="min-h-11 w-full cursor-pointer rounded-md px-2 text-center text-sm text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50 sm:min-h-9"
+                  onClick={forgot}
+                  disabled={busy}
+                >
+                  Lupa kata sandi?
+                </button>
+              )}
               <button
                 type="button"
-                className="w-full text-center text-sm text-muted-foreground hover:text-foreground"
-                onClick={forgot}
                 disabled={busy}
+                className="min-h-11 w-full cursor-pointer rounded-md px-2 text-center text-sm text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50 sm:min-h-9"
+                onClick={() => setMode(mode === "login" ? "signup" : "login")}
               >
-                Lupa kata sandi?
+                {mode === "login" ? "Belum punya akun? Daftar" : "Sudah punya akun? Masuk"}
               </button>
-            )}
-            <button
-              type="button"
-              className="w-full text-center text-sm text-muted-foreground hover:text-foreground"
-              onClick={() => setMode(mode === "login" ? "signup" : "login")}
-            >
-              {mode === "login" ? "Belum punya akun? Daftar" : "Sudah punya akun? Masuk"}
-            </button>
+            </div>
           </CardContent>
         </Card>
       </div>
