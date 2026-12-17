@@ -15,7 +15,9 @@ import { toast } from "sonner";
 import { extractJob, tailorCv } from "@/lib/cv.functions";
 import {
   emptyJob,
+  cvFormatOptions,
   cvLanguageOptions,
+  type CvFormat,
   type CvLanguage,
   type JobData,
   type TailorResult,
@@ -23,6 +25,7 @@ import {
 } from "@/lib/cv-types";
 import { downloadCvPdf } from "@/lib/cv-pdf";
 import { downloadCvDocx } from "@/lib/cv-docx";
+import { HarvardCvEditor, HarvardPreviewCanvas } from "@/components/harvard-cv-view";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -105,6 +108,8 @@ function GeneratePage() {
   const [cv, setCv] = useState<TailoredCv | null>(null);
   const [tab, setTab] = useState("text");
   const [language, setLanguage] = useState<CvLanguage>("id");
+  const [format, setFormat] = useState<CvFormat>("bullet");
+  const [resultView, setResultView] = useState<"preview" | "edit">("preview");
   const [styleNotes, setStyleNotes] = useState("");
   const [refs, setRefs] = useState<{ name: string; mime: string; dataUrl: string }[]>([]);
 
@@ -115,7 +120,6 @@ function GeneratePage() {
   const jobUrlId = useId();
   const refFilesId = useId();
   const styleNotesId = useId();
-  const summaryId = useId();
 
   const readAsDataUrl = (file: File) =>
     new Promise<string>((resolve, reject) => {
@@ -209,10 +213,11 @@ function GeneratePage() {
     setBusyAction("tailor");
     try {
       const res = await tailor({
-        data: { job, language, style_notes: styleNotes, references: refs },
+        data: { job, language, format, style_notes: styleNotes, references: refs },
       });
       setResult(res);
       setCv(res.cv);
+      setResultView("preview");
       setStep("result");
     } catch (e) {
       const msg = e instanceof Error ? e.message : "Gagal membuat CV";
@@ -605,6 +610,35 @@ function GeneratePage() {
                 </div>
               </div>
               <div className="space-y-2">
+                <Label>Format Pengalaman (Standar Harvard MCS)</Label>
+                <div
+                  className="grid grid-cols-1 gap-2 sm:flex sm:flex-wrap"
+                  role="group"
+                  aria-label="Format Pengalaman"
+                >
+                  {cvFormatOptions.map((option) => (
+                    <Button
+                      key={option.value}
+                      type="button"
+                      disabled={busy}
+                      aria-pressed={format === option.value}
+                      variant={format === option.value ? "default" : "outline"}
+                      className={cn(
+                        MOBILE_TAP_BTN,
+                        format !== option.value && OUTLINE_BTN_CONTRAST,
+                      )}
+                      onClick={() => setFormat(option.value)}
+                    >
+                      {option.label}
+                    </Button>
+                  ))}
+                </div>
+                <p className="text-xs text-muted-foreground">
+                  {cvFormatOptions.find((o) => o.value === format)?.description} Anda tetap bisa
+                  beralih antar mode di pratinjau hasil.
+                </p>
+              </div>
+              <div className="space-y-2">
                 <Label htmlFor={refFilesId}>Contoh CV referensi (opsional, PDF/JPG, maks. 6)</Label>
                 <Input
                   id={refFilesId}
@@ -733,6 +767,40 @@ function GeneratePage() {
                 )}
               </CardContent>
             </Card>
+            <Card className={BORDER_CONTRAST}>
+              <CardHeader className="p-4 pb-2 sm:p-5 sm:pb-2.5">
+                <CardTitle className="text-base">Format Pengalaman</CardTitle>
+                <CardDescription>
+                  Ubah tampilan pratinjau, PDF, dan Word secara langsung.
+                </CardDescription>
+              </CardHeader>
+              <CardContent className="p-4 pt-1 sm:p-5 sm:pt-0">
+                <div
+                  className="grid grid-cols-2 gap-2"
+                  role="group"
+                  aria-label="Ubah format pengalaman"
+                >
+                  {cvFormatOptions.map((option) => {
+                    const active = (cv.format ?? "bullet") === option.value;
+                    return (
+                      <Button
+                        key={option.value}
+                        type="button"
+                        aria-pressed={active}
+                        variant={active ? "default" : "outline"}
+                        className={cn(MOBILE_TAP_BTN, "w-full", !active && OUTLINE_BTN_CONTRAST)}
+                        onClick={() => {
+                          setFormat(option.value);
+                          setCv((prev) => (prev ? { ...prev, format: option.value } : prev));
+                        }}
+                      >
+                        {option.value === "bullet" ? "Bullet" : "Paragraph"}
+                      </Button>
+                    );
+                  })}
+                </div>
+              </CardContent>
+            </Card>
             <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
               <Button
                 className={cn(MOBILE_TAP_BTN, "w-full shadow-glow")}
@@ -777,71 +845,41 @@ function GeneratePage() {
           </div>
 
           <Card className={cn("min-w-0", BORDER_CONTRAST)}>
-            <CardHeader className="p-4 pb-2 sm:p-6 sm:pb-4">
-              <CardTitle className="text-lg">Pratinjau CV</CardTitle>
-              <CardDescription>Teks bisa diedit langsung sebelum diunduh.</CardDescription>
-            </CardHeader>
-            <CardContent
-              className="space-y-6 p-4 pt-2 sm:p-6 sm:pt-0"
-              dir={language === "ar" ? "rtl" : "ltr"}
+            <Tabs
+              value={resultView}
+              onValueChange={(next) => setResultView(next === "edit" ? "edit" : "preview")}
             >
-              <div className="space-y-2">
-                <Label htmlFor={summaryId}>Ringkasan</Label>
-                <Textarea
-                  id={summaryId}
-                  rows={4}
-                  className={FIELD_CONTRAST}
-                  value={cv.summary}
-                  onChange={(e) => setCv({ ...cv, summary: e.target.value })}
-                />
-              </div>
-              {cv.experiences.map((exp, i) => {
-                const expId = `exp-bullets-${i}`;
-                return (
-                  <div
-                    key={`${exp.company}-${i}`}
-                    className={cn(
-                      "space-y-2 rounded-lg border bg-background/30 p-4",
-                      BORDER_CONTRAST,
-                    )}
-                  >
-                    <Label htmlFor={expId} className="block text-base font-medium">
-                      {exp.position}, {exp.company}
-                    </Label>
-                    <p className="text-sm text-muted-foreground">{exp.period}</p>
-                    <Textarea
-                      id={expId}
-                      rows={Math.max(3, exp.bullets.length + 1)}
-                      className={FIELD_CONTRAST}
-                      value={exp.bullets.join("\n")}
-                      onChange={(e) => {
-                        const next = [...cv.experiences];
-                        next[i] = { ...exp, bullets: e.target.value.split("\n").filter(Boolean) };
-                        setCv({ ...cv, experiences: next });
-                      }}
-                    />
-                  </div>
-                );
-              })}
-              <div>
-                <p className="text-sm font-medium leading-none">Skills</p>
-                <p className="mt-2 text-sm text-muted-foreground">
-                  {[...cv.hard_skills, ...cv.soft_skills].join(" · ")}
-                </p>
-              </div>
-              {cv.education.length > 0 && (
+              <CardHeader className="flex flex-col gap-3 p-4 pb-3 sm:flex-row sm:items-center sm:justify-between sm:p-6 sm:pb-4">
                 <div>
-                  <p className="text-sm font-medium leading-none">Pendidikan</p>
-                  <ul className="mt-2 space-y-1 text-sm text-muted-foreground">
-                    {cv.education.map((e, i) => (
-                      <li key={i}>
-                        {e.degree}, {e.institution} ({e.period})
-                      </li>
-                    ))}
-                  </ul>
+                  <CardTitle className="text-lg">Pratinjau CV Harvard</CardTitle>
+                  <CardDescription>
+                    Tata letak satu kolom siap cetak. Pilih Edit Isi untuk mengubah teks sebelum
+                    diunduh.
+                  </CardDescription>
                 </div>
-              )}
-            </CardContent>
+                <TabsList
+                  className={cn(
+                    "grid h-auto w-full grid-cols-2 border p-1 sm:inline-flex sm:w-auto",
+                    BORDER_CONTRAST,
+                  )}
+                >
+                  <TabsTrigger value="preview" className="min-h-10 py-2 sm:min-h-8 sm:py-1">
+                    Pratinjau
+                  </TabsTrigger>
+                  <TabsTrigger value="edit" className="min-h-10 py-2 sm:min-h-8 sm:py-1">
+                    Edit Isi
+                  </TabsTrigger>
+                </TabsList>
+              </CardHeader>
+              <CardContent className="p-4 pt-0 sm:p-6 sm:pt-0">
+                <TabsContent value="preview" className="mt-0">
+                  <HarvardPreviewCanvas cv={cv} />
+                </TabsContent>
+                <TabsContent value="edit" className="mt-0">
+                  <HarvardCvEditor cv={cv} onChange={setCv} />
+                </TabsContent>
+              </CardContent>
+            </Tabs>
           </Card>
         </div>
       )}
